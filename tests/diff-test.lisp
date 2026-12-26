@@ -57,12 +57,19 @@
              (list (list :move '(:form "defun a") '(:form "defun a") '("lisp:/defun a")
                          (side "defun a" nil (src "(defun a () 1)"))
                          (side "defun a" "defun c" (src "(defun a () 1)")) 0))))
+  (testing "either form can move in a swap, and the edit must survive both ways"
+    (let* ((a (src "(defun a () 1)" "(defun b () 2)"))
+           (b (src "(defun b () 2)" "(defun a () 10)"))
+           (patch (diff a b)))
+      (ok (= 1 (count :move (d:diff-changes patch) :key #'d:change-kind)))
+      (ok (string= b (apply-d a patch)))
+      (ok (string= a (apply-d b (d:invert-diff patch))))))
   (testing "a moved and edited form is one :move with different texts"
-    (ok (equal (specs (diff (src "(defun a () 1)" "(defun b () 2)")
-                            (src "(defun b () 2)" "(defun a () 10)")))
+    (ok (equal (specs (diff (src "(defun a () 1)" "(defun b () 2)" "(defun c () 3)")
+                            (src "(defun b () 2)" "(defun c () 3)" "(defun a () 10)")))
                (list (list :move '(:form "defun a") '(:form "defun a") '("lisp:/defun a")
                            (side "defun a" nil (src "(defun a () 1)"))
-                           (side "defun a" "defun b" (src "(defun a () 10)")) 0))))))
+                           (side "defun a" "defun c" (src "(defun a () 10)")) 0))))))
 
 (deftest diff-rename
   (let ((a (src "(defun old (x) (* x 2))" "(defun z () 0)"))
@@ -162,8 +169,9 @@
 (deftest diff-move-anchors
   (testing "a :move's before anchor is its nearest predecessor in a that is already in place
 when the inverse moves it back"
-    (let* ((a (src "(defun s () 0)" "(defun r () 1)" "(defun m1 () 2)" "(defun m2 () 3)" "(defun t1 () 4)"))
-           (b (src "(defun s () 0)" "(defun t1 () 4)" "(defun m2 () 3)" "(defun m1 () 2)"))
+    ;; Keeping t0 and t1 together makes m1 and m2 the unique minimal moves.
+    (let* ((a (src "(defun s () 0)" "(defun r () 1)" "(defun m1 () 2)" "(defun m2 () 3)" "(defun t0 () 5)" "(defun t1 () 4)"))
+           (b (src "(defun s () 0)" "(defun t0 () 5)" "(defun t1 () 4)" "(defun m2 () 3)" "(defun m1 () 2)"))
            (moves (remove :move (d:diff-changes (diff a b)) :key #'d:change-kind :test-not #'eq)))
       (ok (equal (mapcar (lambda (c) (list (getf (d:change-before c) :key)
                                            (getf (d:change-before c) :anchor)
